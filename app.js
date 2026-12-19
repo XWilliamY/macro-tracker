@@ -1,7 +1,7 @@
 'use strict';
 /* Macros — offline calorie & macro tracker. All data stays in this browser's localStorage. */
 
-const APP_VERSION = '1.2.0';
+const APP_VERSION = '1.3.0';
 const STORE_KEY = 'macros.v1';
 const MEAL_NAMES = ['Breakfast', 'Lunch', 'Dinner', 'Snacks'];
 const OZ = 28.3495;
@@ -75,7 +75,7 @@ fetch('foods.json').then(r => r.json()).then(d => {
 // Normalised food: { ref, name, sub, k,p,c,f,fi (per base unit), units: [[label, factor]], kind }
 function usdaFood(i) {
   const r = DB.foods[i];
-  const units = r[8].map(([label, g]) => [`${label} (${fmtQ(g)} g)`, g / 100]);
+  const units = r[8].map(([label, g]) => [/\bg\)$/.test(label) ? label : `${label} (${fmtQ(g)} g)`, g / 100]);
   units.push(['g', 0.01], ['oz', OZ / 100]);
   return { ref: 'u:' + r[0], name: r[9] || r[1], sub: r[9] ? r[1] : DB.groups[r[2]], k: r[3], p: r[4], c: r[5], f: r[6], fi: r[7], units, kind: 'usda',
     defUnit: units[0][0], defQty: r[8].length ? 1 : 100 };
@@ -268,14 +268,18 @@ const escRe = t => t.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 
 // Everyday words -> the wording USDA uses. Each alternative may be several words (all must match).
 const SYNONYMS = {
-  oatmeal: ['oats cooked', 'oats'], porridge: ['oats cooked'], baked: ['roasted', 'oven'], grilled: ['broiled', 'grilled'],
-  broiled: ['grilled'], bbq: ['barbecue', 'barbecued'], 
+  oatmeal: ['oats cooked', 'oats'], porridge: ['oats cooked'], baked: ['roasted', 'oven'], grilled: ['broiled', 'roasted', 'kabayaki', 'yaki'],
+  broiled: ['grilled'], roasted: ['grilled', 'kabayaki', 'yaki'], seared: ['seared', 'grilled'], bbq: ['barbecue', 'barbecued'], 
   fries: ['french fried', 'french fries'], hamburger: ['ground beef', 'burger'], burger: ['hamburger', 'ground beef'],
   pb: ['peanut butter'], oj: ['orange juice'], evoo: ['olive oil'], soda: ['carbonated'], coke: ['cola'], pop: ['carbonated'],
   yoghurt: ['yogurt'], mac: ['macaroni'], spaghetti: ['pasta'], noodles: ['pasta', 'noodles'], garbanzo: ['chickpeas'],
   ketchup: ['catsup'], scallion: ['onions spring'], cilantro: ['coriander'], zucchini: ['zucchini'], courgette: ['zucchini'],
   steak: ['steak', 'sirloin', 'ribeye'], prawns: ['shrimp'], prawn: ['shrimp'], skim: ['nonfat'], 'fat-free': ['nonfat'],
-  ww: ['whole-wheat'], keto: [], jerky: ['jerky'], sushi: ['sushi'], boba: ['tapioca'], whey: ['whey'],
+  ww: ['whole-wheat'],
+  // sushi / omakase
+  spotted: ['spot'], kim: ['gim', 'nori'], gim: ['nori'], laver: ['nori', 'laver'], chutoro: ['toro', 'otoro'], otoro: ['toro'],
+  'sea urchin': ['uni'], urchin: ['uni'], shari: ['sushi rice'], ebi: ['ebi', 'shrimp', 'prawn'], amaebi: ['amaebi'],
+  sashimi: [], nigiri: [], omakase: [], handroll: ['nori'], tare: ['kabayaki'], hamachi: ['hamachi', 'yellowtail'], keto: [], jerky: ['jerky'], sushi: ['sushi'], boba: ['tapioca'], whey: ['whey'],
 };
 const reCache = new Map();
 function wordRe(t) {   // matches t at the start of a word

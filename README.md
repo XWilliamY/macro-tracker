@@ -4,6 +4,8 @@ A tiny web app for tracking calories, protein, carbs and fat that works **comple
 No account, no server, no internet needed to log food. Everything is stored on your phone.
 
 - 8,422 foods built in (USDA National Nutrient Database, SR28, public domain; baby foods left out), with household servings (1 large egg, 1 cup…)
+- 49 omakase & sushi foods (uni, amaebi, unagi, toro, nori/gim, ikura, hamachi, sushi rice…) from Japan's official
+  food composition tables (MEXT 2020, CC BY 4.0), with typical piece sizes
 - Smart search: everyday staples first with short names, typo fixes ("chiken"), synonyms (oatmeal, baked → roasted, pb…),
   and drill-down buttons for broad searches (chicken → breast → roasted)
 - Custom foods from a nutrition label: tap the label box, use iOS **Scan Text**, and the numbers fill in (offline),
@@ -31,3 +33,7 @@ Change files, then bump `CACHE` in `sw.js` (e.g. `macros-v1.0.1`). Phones pick u
 
 ## Rebuilding the food database
 `python3 tools/build_foods.py <SR28 ascii dir> foods.json` converts the USDA SR28 text files. `tools/staples.txt` lists everyday staples (`Short name | exact USDA name`) that rank first in search and show their short name.
+
+`tools/omakase.txt` lists the sushi/omakase foods (display name | MEXT food number | servings). To rebuild them:
+`python3 tools/extract_mext.py <MEXT 2020 xlsx> mext.json` then `python3 tools/build_japanese.py mext.json foods.json`
+(run after `build_foods.py`). Source: Standard Tables of Food Composition in Japan 2020 (8th ed.), MEXT, CC BY 4.0.

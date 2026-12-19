@@ -1,0 +1,53 @@
+# Omakase / sushi foods from the Standard Tables of Food Composition in Japan 2020 (8th ed.), MEXT, CC BY 4.0.
+# Format: Display name | MEXT food number | servings (label=grams; ...) | optional note
+# Serving weights marked ~ are typical sizes, not from the tables. Values are per 100 g edible portion.
+Uni (sea urchin), raw | 10365 | 1 nigiri/gunkan (~10 g)=10; 1 tray (~100 g)=100
+Ikura (salmon roe) | 10140 | 1 gunkan (~15 g)=15; 1 tbsp (~17 g)=17
+Amaebi (sweet shrimp), raw | 10319 | 1 shrimp, peeled (~6 g)=6; 1 nigiri, 2 shrimp (~12 g)=12
+Botan ebi / spot prawn, raw | 10319 | 1 prawn, peeled (~20 g)=20 | Not listed separately; values are sweet shrimp (same shrimp family).
+Kuruma ebi (Japanese tiger prawn), raw | 10321 | 1 prawn, peeled (~20 g)=20
+Kuruma ebi (Japanese tiger prawn), boiled | 10322 | 1 nigiri piece (~15 g)=15
+Unagi (freshwater eel), kabayaki (grilled with tare glaze) | 10070 | 1 nigiri slice (~15 g)=15; 1 fillet (~100 g)=100
+Unagi (freshwater eel), shirayaki (grilled, no sauce) | 10069 | 1 nigiri slice (~15 g)=15
+Anago (sea eel), simmered | 10016 | 1 nigiri slice (~15 g)=15
+Nori (roasted seaweed / gim), plain | 9004 | 1 full sheet (3 g)=3; 1/2 sheet, hand roll (1.5 g)=1.5; 1 gunkan strip (~1 g)=1
+Nori (roasted seaweed / gim), seasoned | 9005 | 1 full sheet (3 g)=3; 1 snack pack (~4 g)=4 | Japanese ajitsuke nori. Korean seasoned gim has added oil; scan its label for exact numbers.
+Maguro akami (lean bluefin tuna), wild | 10253 | 1 nigiri slice (~12 g)=12; 1 sashimi slice (~15 g)=15
+Toro, otoro (fatty bluefin tuna belly), wild | 10254 | 1 nigiri slice (~12 g)=12; 1 sashimi slice (~15 g)=15 | Chutoro (medium fatty) is roughly halfway between akami and otoro.
+Maguro (bluefin tuna), farmed, lean | 10450 | 1 nigiri slice (~12 g)=12
+Hamachi (young yellowtail), farmed | 10411 | 1 nigiri slice (~12 g)=12; 1 sashimi slice (~15 g)=15
+Buri (adult yellowtail) | 10241 | 1 nigiri slice (~12 g)=12
+Kanpachi (amberjack) | 10108 | 1 nigiri slice (~12 g)=12
+Shima aji (striped jack), farmed | 10185 | 1 nigiri slice (~12 g)=12
+Aji (horse mackerel), raw | 10389 | 1 nigiri slice (~12 g)=12
+Madai (red sea bream), wild | 10192 | 1 nigiri slice (~12 g)=12
+Hirame (fluke / flounder), wild | 10234 | 1 nigiri slice (~12 g)=12
+Kinmedai (golden eye snapper) | 10116 | 1 nigiri slice (~12 g)=12
+Sawara (Spanish mackerel) | 10171 | 1 nigiri slice (~12 g)=12
+Shime saba (vinegar-cured mackerel) | 10163 | 1 nigiri slice (~12 g)=12
+Kohada (gizzard shad), vinegar-cured | 10125 | 1 nigiri piece (~10 g)=10
+Katsuo (skipjack/bonito), autumn catch | 10087 | 1 nigiri slice (~12 g)=12
+Katsuo (skipjack/bonito), spring catch | 10086 | 1 nigiri slice (~12 g)=12
+Sake (salmon), Atlantic farmed, raw | 10438 | 1 nigiri slice (~12 g)=12; 1 sashimi slice (~15 g)=15
+Hotate (scallop adductor), raw | 10313 | 1 scallop (~25 g)=25; 1 nigiri piece (~12 g)=12
+Hotate (scallop adductor), seared | 10414 | 1 scallop (~20 g)=20
+Akagai (ark shell clam), raw | 10279 | 1 nigiri piece (~10 g)=10
+Torigai (cockle), raw | 10303 | 1 nigiri piece (~10 g)=10
+Hokkigai (surf clam), raw | 10316 | 1 nigiri piece (~10 g)=10
+Mirugai (geoduck), raw | 10317 | 1 nigiri piece (~10 g)=10
+Awabi (abalone), raw | 10427 | 1 nigiri piece (~12 g)=12
+Ika (squid), raw | 10343 | 1 nigiri piece (~12 g)=12
+Tako (octopus), boiled | 10362 | 1 nigiri piece (~12 g)=12
+Zuwaigani (snow crab), boiled | 10336 | 1 nigiri piece (~15 g)=15
+Ankimo (monkfish liver) | 10032 | 1 slice (~15 g)=15
+Shirako (cod milt) | 10207 | 1 serving (~30 g)=30
+Kazunoko (herring roe), salted, desalted | 10224 | 1 piece (~15 g)=15
+Tarako (pollock roe) | 10202 | 1 tbsp (~15 g)=15
+Fugu (tiger pufferfish), farmed | 10236 | 1 sashimi slice (~5 g)=5
+Tamago (sweet rolled omelet, atsuyaki) | 12018 | 1 nigiri piece (~20 g)=20
+Gari (pickled ginger) | 6105 | 1 small pile (~10 g)=10
+Wasabi, fresh grated | 6322 | 1 dab (~2 g)=2
+Soy sauce (koikuchi) | 17007 | 1 tsp (6 g)=6; 1 tbsp (18 g)=18
+Sake, junmai | 16002 | 1 small cup (~45 ml)=45; 1 go (180 ml)=180
+# Calculated: nigiri sushi rice = cooked white rice (01088) with nigiri sushi vinegar (17102), about 10:1 by weight.
+Sushi rice (shari), nigiri | RICE | 1 nigiri's rice (~15 g)=15; 1 hand roll's rice (~40 g)=40; 1 cup (~160 g)=160 | Calculated: cooked rice + sushi vinegar (about 10:1). Shari size varies by chef.
