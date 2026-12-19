@@ -1,7 +1,7 @@
 'use strict';
 /* Macros — offline calorie & macro tracker. All data stays in this browser's localStorage. */
 
-const APP_VERSION = '1.1.0';
+const APP_VERSION = '1.2.0';
 const STORE_KEY = 'macros.v1';
 const MEAL_NAMES = ['Breakfast', 'Lunch', 'Dinner', 'Snacks'];
 const OZ = 28.3495;
@@ -807,8 +807,15 @@ function renderSettings() {
   const days = Object.keys(S.log).length;
   let info = `${days} day${days === 1 ? '' : 's'} logged · ${S.custom.length} custom food(s) · ${S.meals.length} saved meal(s).`;
   $('#storageInfo').textContent = info;
-  if (navigator.storage && navigator.storage.persisted) {
-    navigator.storage.persisted().then(p => { $('#storageInfo').textContent = info + (p ? ' Storage: persistent.' : ''); });
+  const last = localStorage.getItem(LAST_BACKUP_KEY);
+  const lb = $('#lastBackup');
+  if (last) {
+    const daysAgo = Math.floor((Date.now() - new Date(last)) / 864e5);
+    lb.textContent = `Last backup: ${daysAgo === 0 ? 'today' : daysAgo === 1 ? 'yesterday' : daysAgo + ' days ago'}`;
+    lb.classList.toggle('warn', daysAgo > 14);
+  } else {
+    lb.textContent = days ? 'Not backed up yet' : '';
+    lb.classList.toggle('warn', days > 0);
   }
 }
 function goalCheck() {
@@ -824,27 +831,61 @@ $('#saveGoals').addEventListener('click', () => {
   S.goals = { k: Math.round(num($('#gK').value)), p: Math.round(num($('#gP').value)), c: Math.round(num($('#gC').value)), f: Math.round(num($('#gF').value)) };
   save(); toast('Goals saved'); document.activeElement?.blur?.();
 });
-$('#exportBtn').addEventListener('click', async () => {
-  const data = JSON.stringify({ app: 'macros', version: 1, exported: new Date().toISOString(), state: S }, null, 1);
-  const name = `macros-backup-${dayKey(new Date())}.json`;
-  const file = new File([data], name, { type: 'application/json' });
+// ---------- backup / restore / CSV ----------
+// Files go out through the iOS share sheet: choose "Save to Files" -> iCloud Drive.
+const LAST_BACKUP_KEY = 'macros.lastBackup';
+async function shareFile(name, mime, text) {
+  const file = new File([text], name, { type: mime });
   if (navigator.canShare && navigator.canShare({ files: [file] })) {
-    try { await navigator.share({ files: [file], title: name }); return; } catch (e) { if (e.name === 'AbortError') return; }
+    try { await navigator.share({ files: [file] }); return true; }
+    catch (e) { if (e.name === 'AbortError') return false; }
   }
-  const a = document.createElement('a');
+  const a = document.createElement('a');   // fallback (desktop browsers): plain download
   a.href = URL.createObjectURL(file); a.download = name; document.body.appendChild(a); a.click();
   setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 1000);
+  return true;
+}
+function backupSummary(st) {
+  const days = Object.keys(st.log || {}).length;
+  const entries = Object.values(st.log || {}).reduce((n, d) => n + d.length, 0);
+  return `${days} day${days === 1 ? '' : 's'} (${entries} entries) · ${(st.custom || []).length} custom food(s) · ${(st.meals || []).length} saved meal(s)`;
+}
+$('#backupBtn').addEventListener('click', async () => {
+  const stamp = new Date();
+  const data = JSON.stringify({ app: 'macros', version: 1, appVersion: APP_VERSION, exported: stamp.toISOString(), state: S });
+  const ok = await shareFile(`macros-backup-${dayKey(stamp)}.json`, 'application/json', data);
+  if (ok) { localStorage.setItem(LAST_BACKUP_KEY, stamp.toISOString()); renderSettings(); }
 });
-$('#importFile').addEventListener('change', async e => {
+$('#restoreFile').addEventListener('change', async e => {
   const file = e.target.files[0]; e.target.value = '';
   if (!file) return;
-  try {
-    const d = JSON.parse(await file.text());
-    const st = d.state || d;
-    if (!st || typeof st.log !== 'object') throw new Error('bad');
-    if (!confirm('Replace ALL current data on this phone with this backup?')) return;
-    S = Object.assign(defaultState(), st); save(); renderSettings(); toast('Backup restored');
-  } catch (err) { alert('That file is not a valid Macros backup.'); }
+  let d;
+  try { d = JSON.parse(await file.text()); } catch (err) { return alert('That file is not a Macros backup (it could not be read as JSON).'); }
+  const st = d && d.app === 'macros' ? d.state : d;
+  if (!st || typeof st !== 'object' || typeof st.log !== 'object' || Array.isArray(st.log)) return alert('That file is not a Macros backup.');
+  const when = d.exported ? new Date(d.exported).toLocaleString(undefined, { dateStyle: 'medium', timeStyle: 'short' }) : 'unknown date';
+  if (!confirm(`Restore backup from ${when}?\n\n${backupSummary(st)}\n\nThis REPLACES everything currently on this phone (${backupSummary(S)}).`)) return;
+  S = Object.assign(defaultState(), st);
+  ['custom', 'meals', 'recent'].forEach(k => { if (!Array.isArray(S[k])) S[k] = []; });
+  S.goals = Object.assign(defaultState().goals, S.goals || {});
+  save(); renderSettings(); toast('Backup restored');
+});
+function csvCell(v) {
+  let x = v == null ? '' : String(v);
+  if (/^[=+\-@\t\r]/.test(x)) x = "'" + x;   // keep spreadsheets from treating names as formulas
+  return /[",\n\r]/.test(x) ? '"' + x.replace(/"/g, '""') + '"' : x;
+}
+$('#csvBtn').addEventListener('click', async () => {
+  const rows = [['Date', 'Meal', 'Food', 'Amount', 'Unit', 'Calories', 'Protein (g)', 'Carbs (g)', 'Fat (g)', 'Fiber (g)']];
+  const r1 = v => Math.round((v || 0) * 10) / 10;
+  Object.keys(S.log).sort().forEach(day => {
+    [...S.log[day]].sort((a, b) => a.meal - b.meal).forEach(e => rows.push([
+      day, MEAL_NAMES[e.meal] || '', e.name, e.qty != null ? fmtQ(e.qty) : '', e.qty != null ? shortUnit(e.unit || '') : '',
+      Math.round(e.k || 0), r1(e.p), r1(e.c), r1(e.f), r1(e.fi)]));
+  });
+  if (rows.length === 1) return toast('Nothing logged yet');
+  const csv = '\ufeff' + rows.map(r => r.map(csvCell).join(',')).join('\r\n') + '\r\n';
+  await shareFile(`macros-log-${dayKey(new Date())}.csv`, 'text/csv', csv);
 });
 $('#wipeBtn').addEventListener('click', () => {
   if (!confirm('Erase your whole log, custom foods, meals and goals? This cannot be undone.')) return;

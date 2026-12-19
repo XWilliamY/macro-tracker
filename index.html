@@ -74,9 +74,12 @@
     </div>
     <div class="card">
       <h2>Backup</h2>
-      <p class="muted small">Your data lives only on this phone. Export a backup now and then (save it to Files or iCloud Drive) so you can restore it if you delete the app or switch phones.</p>
-      <button class="btn block" id="exportBtn">Export backup</button>
-      <label class="btn block file-btn">Import backup<input type="file" id="importFile" accept=".json,application/json"></label>
+      <p class="muted small">Your data lives only on this phone. <b>Back up</b> saves one file with everything (log, custom foods, saved meals, goals): in the share sheet choose <b>Save to Files</b> → <b>iCloud Drive</b>.</p>
+      <p class="small" id="lastBackup"></p>
+      <button class="btn primary block" id="backupBtn">Back up</button>
+      <label class="btn block file-btn">Restore from backup<input type="file" id="restoreFile" accept=".json,application/json"></label>
+      <button class="btn block" id="csvBtn">Export food log (CSV)</button>
+      <p class="muted small">The CSV has one row per food logged (date, meal, amount, calories and macros) and opens in Numbers, Excel or Google Sheets. Restoring needs the backup file, not the CSV.</p>
       <p class="muted small" id="storageInfo"></p>
     </div>
     <div class="card">

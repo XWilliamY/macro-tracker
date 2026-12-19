@@ -10,7 +10,8 @@ No account, no server, no internet needed to log food. Everything is stored on y
   with a check that flags likely misread digits
 - Saved meals (log a whole meal in one tap)
 - Breakfast / Lunch / Dinner / Snacks, daily goals, quick add, copy a meal from yesterday
-- Backup export/import (JSON) from Settings
+- Settings → **Back up** saves one file with everything (log, custom foods, saved meals, goals) via the share sheet
+  (Save to Files → iCloud Drive); **Restore from backup** reads it back; **Export food log (CSV)** for spreadsheets
 
 ## Host it free on GitHub Pages
 1. Put these files in a GitHub repository (public).
@@ -23,7 +24,7 @@ No account, no server, no internet needed to log food. Everything is stored on y
 3. Tap **Share** → **Add to Home Screen** → **Add**.
 4. Open it from the Home Screen icon once. From then on it works in Airplane Mode.
 
-Your log lives in the Home Screen app's own storage. Use **Settings → Export backup** now and then and save the file to Files/iCloud Drive.
+Your log lives in the Home Screen app's own storage. Use **Settings → Back up** now and then and save the file to Files/iCloud Drive.
 
 ## Updating the app
 Change files, then bump `CACHE` in `sw.js` (e.g. `macros-v1.0.1`). Phones pick up the new version the next time the app is opened with internet (it applies on the following launch). Your data is not affected.
