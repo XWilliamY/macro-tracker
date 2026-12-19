@@ -1,0 +1,153 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Macros</title>
+<meta name="theme-color" content="#0f172a">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Macros">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+<link rel="icon" href="icons/icon-192.png">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="stylesheet" href="styles.css">
+</head>
+<body>
+<header class="top">
+  <div id="headerDay" class="daynav">
+    <button id="prevDay" class="icon-btn" aria-label="Previous day">‹</button>
+    <button id="dayLabel" class="day-label">Today</button>
+    <button id="nextDay" class="icon-btn" aria-label="Next day">›</button>
+    <input type="date" id="datePicker" class="hidden-date">
+  </div>
+  <h1 id="headerTitle" class="hdr-title" hidden></h1>
+</header>
+
+<main>
+  <!-- DAY -->
+  <section id="view-day" class="view">
+    <div class="summary card">
+      <div class="kcal-row">
+        <div>
+          <div class="kcal-big"><span id="sumK">0</span><small> kcal</small></div>
+          <div class="muted" id="kcalLeft"></div>
+        </div>
+        <div class="ring-wrap"><svg viewBox="0 0 36 36" class="ring"><circle cx="18" cy="18" r="15.9" class="ring-bg"/><circle id="ringK" cx="18" cy="18" r="15.9" class="ring-fg" stroke-dasharray="0 100"/></svg></div>
+      </div>
+      <div class="macro-bars">
+        <div class="mb p"><div class="mb-top"><span>Protein</span><span id="sumP">0</span></div><div class="bar"><i id="barP"></i></div></div>
+        <div class="mb c"><div class="mb-top"><span>Carbs</span><span id="sumC">0</span></div><div class="bar"><i id="barC"></i></div></div>
+        <div class="mb f"><div class="mb-top"><span>Fat</span><span id="sumF">0</span></div><div class="bar"><i id="barF"></i></div></div>
+      </div>
+    </div>
+    <div id="mealList"></div>
+  </section>
+
+  <!-- MY FOODS -->
+  <section id="view-mine" class="view" hidden>
+    <div class="seg">
+      <button class="seg-btn active" data-seg="foods">My Foods</button>
+      <button class="seg-btn" data-seg="meals">Saved Meals</button>
+    </div>
+    <div id="mineFoods">
+      <button class="btn primary block" id="newFoodBtn">+ New custom food</button>
+      <ul id="customList" class="list"></ul>
+    </div>
+    <div id="mineMeals" hidden>
+      <button class="btn primary block" id="newMealBtn">+ New saved meal</button>
+      <ul id="mealsList" class="list"></ul>
+    </div>
+  </section>
+
+  <!-- SETTINGS -->
+  <section id="view-settings" class="view" hidden>
+    <div class="card">
+      <h2>Daily goals</h2>
+      <label class="field"><span>Calories</span><input id="gK" type="number" inputmode="numeric"></label>
+      <label class="field"><span>Protein (g)</span><input id="gP" type="number" inputmode="decimal"></label>
+      <label class="field"><span>Carbs (g)</span><input id="gC" type="number" inputmode="decimal"></label>
+      <label class="field"><span>Fat (g)</span><input id="gF" type="number" inputmode="decimal"></label>
+      <p class="muted small" id="goalCheck"></p>
+      <button class="btn primary block" id="saveGoals">Save goals</button>
+    </div>
+    <div class="card">
+      <h2>Backup</h2>
+      <p class="muted small">Your data lives only on this phone. Export a backup now and then (save it to Files or iCloud Drive) so you can restore it if you delete the app or switch phones.</p>
+      <button class="btn block" id="exportBtn">Export backup</button>
+      <label class="btn block file-btn">Import backup<input type="file" id="importFile" accept=".json,application/json"></label>
+      <p class="muted small" id="storageInfo"></p>
+    </div>
+    <div class="card">
+      <h2>About</h2>
+      <p class="muted small">Works fully offline. Built-in database: USDA National Nutrient Database for Standard Reference, Release 28 (8,789 foods, public domain). Values per 100 g unless noted.</p>
+      <p class="muted small" id="versionInfo"></p>
+      <button class="btn block danger" id="wipeBtn">Erase all data</button>
+    </div>
+  </section>
+</main>
+
+<nav class="tabs">
+  <button class="tab active" data-view="day"><span class="ti">◷</span>Log</button>
+  <button class="tab add" id="tabAdd" aria-label="Add food"><span>+</span></button>
+  <button class="tab" data-view="mine"><span class="ti">★</span>My Foods</button>
+  <button class="tab" data-view="settings"><span class="ti">⚙</span>Settings</button>
+</nav>
+
+<!-- Search / add sheet -->
+<div id="searchSheet" class="sheet" hidden>
+  <div class="sheet-head">
+    <button class="link" id="searchClose">Cancel</button>
+    <div class="sheet-title" id="searchTitle">Add food</div>
+    <button class="link" id="quickAddBtn">Quick add</button>
+  </div>
+  <div class="search-bar">
+    <input id="searchInput" type="search" placeholder="Search foods (e.g. chicken breast roasted)" autocomplete="off" autocorrect="off" spellcheck="false">
+  </div>
+  <div class="filter-row" id="filterRow">
+    <button class="chip active" data-f="all">All</button>
+    <button class="chip" data-f="recent">Recent</button>
+    <button class="chip" data-f="mine">My foods</button>
+    <button class="chip" data-f="meals">Meals</button>
+  </div>
+  <ul id="results" class="list results"></ul>
+</div>
+
+<!-- Amount sheet -->
+<div id="amountSheet" class="sheet modal" hidden>
+  <div class="sheet-head">
+    <button class="link" id="amountCancel">Cancel</button>
+    <div class="sheet-title">Amount</div>
+    <button class="link strong" id="amountOk">Add</button>
+  </div>
+  <div class="pad">
+    <div class="food-name" id="amtName"></div>
+    <div class="muted small" id="amtGroup"></div>
+    <div class="amt-row">
+      <input id="amtQty" type="number" inputmode="decimal" step="any" min="0">
+      <select id="amtUnit"></select>
+    </div>
+    <div class="amt-meal" id="amtMealRow">
+      <span class="muted small">Meal</span>
+      <div class="seg small" id="amtMeal"></div>
+    </div>
+    <div class="nut-grid" id="amtNut"></div>
+  </div>
+</div>
+
+<!-- Generic form sheet (custom food, quick add, meal editor) -->
+<div id="formSheet" class="sheet modal" hidden>
+  <div class="sheet-head">
+    <button class="link" id="formCancel">Cancel</button>
+    <div class="sheet-title" id="formTitle"></div>
+    <button class="link strong" id="formOk">Save</button>
+  </div>
+  <div class="pad" id="formBody"></div>
+</div>
+
+<div id="toast" class="toast" hidden></div>
+
+<script src="app.js"></script>
+</body>
+</html>
