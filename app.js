@@ -1,7 +1,7 @@
 'use strict';
 /* Macros — offline calorie & macro tracker. All data stays in this browser's localStorage. */
 
-const APP_VERSION = '1.3.0';
+const APP_VERSION = '1.3.1';
 const STORE_KEY = 'macros.v1';
 const MEAL_NAMES = ['Breakfast', 'Lunch', 'Dinner', 'Snacks'];
 const OZ = 28.3495;
@@ -900,7 +900,21 @@ $('#wipeBtn').addEventListener('click', () => {
 // ---------- boot ----------
 if (navigator.storage && navigator.storage.persist) navigator.storage.persist().catch(() => { });
 if ('serviceWorker' in navigator) {
-  window.addEventListener('load', () => navigator.serviceWorker.register('sw.js').catch(err => console.warn('SW failed', err)));
+  // When an update has been installed, reload once so the new version shows right away.
+  const hadController = !!navigator.serviceWorker.controller;
+  let reloaded = false;
+  navigator.serviceWorker.addEventListener('controllerchange', () => {
+    if (!hadController || reloaded) return;
+    reloaded = true;
+    const busy = !$('#amountSheet').hidden || !$('#formSheet').hidden;   // don't interrupt someone mid-entry
+    if (busy) toast('Update ready. It will apply next time you open the app.'); else location.reload();
+  });
+  window.addEventListener('load', () => {
+    navigator.serviceWorker.register('sw.js', { updateViaCache: 'none' }).then(reg => {
+      // Check for a new version whenever the app comes back to the foreground (iOS keeps home-screen apps alive).
+      document.addEventListener('visibilitychange', () => { if (!document.hidden && navigator.onLine) reg.update().catch(() => { }); });
+    }).catch(err => console.warn('SW failed', err));
+  });
 }
 document.addEventListener('visibilitychange', () => { if (!document.hidden && view === 'day') renderDay(); });
 showView('day');
