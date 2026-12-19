@@ -1,7 +1,7 @@
 'use strict';
 /* Macros — offline calorie & macro tracker. All data stays in this browser's localStorage. */
 
-const APP_VERSION = '1.0.0';
+const APP_VERSION = '1.0.1';
 const STORE_KEY = 'macros.v1';
 const MEAL_NAMES = ['Breakfast', 'Lunch', 'Dinner', 'Snacks'];
 const OZ = 28.3495;

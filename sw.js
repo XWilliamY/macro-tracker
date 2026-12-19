@@ -1,5 +1,5 @@
 // Offline-first service worker. Bump CACHE when any file changes so phones pick up the update.
-const CACHE = 'macros-v1.0.0';
+const CACHE = 'macros-v1.0.1';
 const ASSETS = ['./', 'index.html', 'styles.css', 'app.js', 'foods.json', 'manifest.webmanifest',
   'icons/icon-192.png', 'icons/icon-512.png', 'icons/apple-touch-icon.png'];
 
