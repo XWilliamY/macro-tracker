@@ -3,8 +3,12 @@
 A tiny web app for tracking calories, protein, carbs and fat that works **completely offline** after the first load.
 No account, no server, no internet needed to log food. Everything is stored on your phone.
 
-- 8,789 foods built in (USDA National Nutrient Database, SR28 — public domain), with household servings (1 large egg, 1 cup…)
-- Your own custom foods (type in a nutrition label) and saved meals (log a whole meal in one tap)
+- 8,422 foods built in (USDA National Nutrient Database, SR28, public domain; baby foods left out), with household servings (1 large egg, 1 cup…)
+- Smart search: everyday staples first with short names, typo fixes ("chiken"), synonyms (oatmeal, baked → roasted, pb…),
+  and drill-down buttons for broad searches (chicken → breast → roasted)
+- Custom foods from a nutrition label: tap the label box, use iOS **Scan Text**, and the numbers fill in (offline),
+  with a check that flags likely misread digits
+- Saved meals (log a whole meal in one tap)
 - Breakfast / Lunch / Dinner / Snacks, daily goals, quick add, copy a meal from yesterday
 - Backup export/import (JSON) from Settings
 
@@ -25,4 +29,4 @@ Your log lives in the Home Screen app's own storage. Use **Settings → Export b
 Change files, then bump `CACHE` in `sw.js` (e.g. `macros-v1.0.1`). Phones pick up the new version the next time the app is opened with internet (it applies on the following launch). Your data is not affected.
 
 ## Rebuilding the food database
-`tools/build_foods.py <SR28 ascii dir> foods.json` converts the USDA SR28 text files; `tools/popular.txt` lists everyday staples that get boosted in search (appended as a trailing `1` on those rows).
+`python3 tools/build_foods.py <SR28 ascii dir> foods.json` converts the USDA SR28 text files. `tools/staples.txt` lists everyday staples (`Short name | exact USDA name`) that rank first in search and show their short name.

@@ -145,3 +145,16 @@ main { padding: 12px; max-width: 640px; margin: 0 auto; }
 .tabs .tab:not(.add) { max-width: 140px; }
 .sheet-head, .search-bar, .filter-row, .results, .pad { width: 100%; max-width: 640px; margin-left: auto; margin-right: auto; }
 .action-menu { justify-content: center; }
+
+.facets { padding: 0 12px 8px; width: 100%; max-width: 640px; margin: 0 auto; }
+.facet-row { display: flex; gap: 6px; overflow-x: auto; padding: 3px 0; align-items: center; scrollbar-width: none; }
+.facet-row::-webkit-scrollbar { display: none; }
+.facet-label { font-size: 12px; color: var(--muted); min-width: 34px; }
+.facet-row .chip { font-size: 13px; padding: 5px 10px; }
+.facet-row .chip small { color: var(--muted); font-size: 11px; }
+.facet-row .chip.active small { color: inherit; }
+.search-note { padding: 0 16px 6px; width: 100%; max-width: 640px; margin: 0 auto; }
+
+.label-card { padding: 10px 14px; }
+.label-card textarea { width: 100%; border: 1px dashed var(--line); border-radius: 10px; padding: 10px; background: var(--bg); color: var(--text); font: inherit; font-size: 16px; resize: vertical; outline: none; margin-bottom: 6px; }
+.warn { color: #b45309; background: color-mix(in srgb, #f59e0b 14%, transparent); padding: 8px 10px; border-radius: 10px; }

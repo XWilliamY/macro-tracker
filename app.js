@@ -1,7 +1,7 @@
 'use strict';
 /* Macros — offline calorie & macro tracker. All data stays in this browser's localStorage. */
 
-const APP_VERSION = '1.0.1';
+const APP_VERSION = '1.1.0';
 const STORE_KEY = 'macros.v1';
 const MEAL_NAMES = ['Breakfast', 'Lunch', 'Dinner', 'Snacks'];
 const OZ = 28.3495;
@@ -60,11 +60,14 @@ function actionMenu(title, actions) {
 let DB = { groups: [], foods: [] };   // USDA rows: [ndb, name, group, k, p, c, f, fiber, [[label, grams]...]]
 let DBindex = new Map();
 let DBlower = [];
+let DBshort = [];
 let dbReady = false;
 fetch('foods.json').then(r => r.json()).then(d => {
   DB = d;
   DB.foods.forEach((f, i) => DBindex.set(f[0], i));
   DBlower = DB.foods.map(f => f[1].toLowerCase());
+  DBshort = DB.foods.map(f => (f[9] ? f[9].toLowerCase() : null));
+  VOCAB = null; fixCache.clear();
   dbReady = true;
   if (!$('#searchSheet').hidden) runSearch();
 }).catch(() => toast('Food database not loaded yet — open once while online'));
@@ -74,7 +77,7 @@ function usdaFood(i) {
   const r = DB.foods[i];
   const units = r[8].map(([label, g]) => [`${label} (${fmtQ(g)} g)`, g / 100]);
   units.push(['g', 0.01], ['oz', OZ / 100]);
-  return { ref: 'u:' + r[0], name: r[1], sub: DB.groups[r[2]], k: r[3], p: r[4], c: r[5], f: r[6], fi: r[7], units, kind: 'usda',
+  return { ref: 'u:' + r[0], name: r[9] || r[1], sub: r[9] ? r[1] : DB.groups[r[2]], k: r[3], p: r[4], c: r[5], f: r[6], fi: r[7], units, kind: 'usda',
     defUnit: units[0][0], defQty: r[8].length ? 1 : 100 };
 }
 function customFood(cf) {
@@ -260,44 +263,189 @@ function setFilter(f) {
 let searchTimer;
 $('#searchInput').addEventListener('input', () => { clearTimeout(searchTimer); searchTimer = setTimeout(runSearch, 120); });
 
-function tokenize(q) { return q.toLowerCase().replace(/[^a-z0-9%.\s-]/g, ' ').split(/\s+/).filter(Boolean); }
-// Tokens match at the start of a word ("egg" matches "Egg, whole" but not "Eggnog"... prefix still allowed),
-// and a trailing plural "s"/"es" is forgiven ("eggs" -> "egg", "potatoes" -> "potato").
+function tokenize(q) { return q.toLowerCase().replace(/[^a-z0-9%.\s/-]/g, ' ').split(/\s+/).filter(Boolean); }
+const escRe = t => t.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+
+// Everyday words -> the wording USDA uses. Each alternative may be several words (all must match).
+const SYNONYMS = {
+  oatmeal: ['oats cooked', 'oats'], porridge: ['oats cooked'], baked: ['roasted', 'oven'], grilled: ['broiled', 'grilled'],
+  broiled: ['grilled'], bbq: ['barbecue', 'barbecued'], 
+  fries: ['french fried', 'french fries'], hamburger: ['ground beef', 'burger'], burger: ['hamburger', 'ground beef'],
+  pb: ['peanut butter'], oj: ['orange juice'], evoo: ['olive oil'], soda: ['carbonated'], coke: ['cola'], pop: ['carbonated'],
+  yoghurt: ['yogurt'], mac: ['macaroni'], spaghetti: ['pasta'], noodles: ['pasta', 'noodles'], garbanzo: ['chickpeas'],
+  ketchup: ['catsup'], scallion: ['onions spring'], cilantro: ['coriander'], zucchini: ['zucchini'], courgette: ['zucchini'],
+  steak: ['steak', 'sirloin', 'ribeye'], prawns: ['shrimp'], prawn: ['shrimp'], skim: ['nonfat'], 'fat-free': ['nonfat'],
+  ww: ['whole-wheat'], keto: [], jerky: ['jerky'], sushi: ['sushi'], boba: ['tapioca'], whey: ['whey'],
+};
 const reCache = new Map();
-function wordRe(t) {
+function wordRe(t) {   // matches t at the start of a word
   let r = reCache.get(t);
-  if (!r) { r = new RegExp('(^|[^a-z0-9])' + t.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')); reCache.set(t, r); }
+  if (!r) { r = new RegExp('(^|[^a-z0-9])' + escRe(t)); reCache.set(t, r); }
   return r;
 }
-function stems(t) {
+function stems(t) {    // forgive plurals: eggs -> egg, potatoes -> potato, berries -> berry
   const out = [t];
+  if (t.length > 4 && t.endsWith('ies')) out.push(t.slice(0, -3) + 'y');
   if (t.length > 3 && t.endsWith('es')) out.push(t.slice(0, -2));
   if (t.length > 3 && t.endsWith('s')) out.push(t.slice(0, -1));
   return out;
 }
-function tokMatch(name, t) { return stems(t).some(x => wordRe(x).test(name)); }
-function wholeWord(name, t) {
-  return stems(t).some(x => new RegExp('(^|[^a-z0-9])' + x.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + '(e?s)?([^a-z0-9]|$)').test(name));
+function wordMatch(name, w) { return stems(w).some(x => wordRe(x).test(name)); }
+// A query token may match itself or any synonym phrase.
+function tokAlts(t) { return [t, ...(SYNONYMS[t] || [])]; }
+function tokMatch(name, t) { return tokAlts(t).some(alt => alt.split(' ').every(w => wordMatch(name, w))); }
+const wholeCache = new Map();
+function wholeRe(x) {
+  let r = wholeCache.get(x);
+  if (!r) { r = new RegExp('(^|[^a-z0-9])' + escRe(x) + '(e?s)?([^a-z0-9]|$)'); wholeCache.set(x, r); }
+  return r;
 }
-// Ranking: prefer plain, whole foods over branded/processed/baby/restaurant entries.
-const GROUP_PENALTY = { 'Baby Foods': 40, 'American Indian/Alaska Native Foods': 25, 'Fast Foods': 12, 'Restaurant Foods': 12,
-  'Meals, Entrees, and Side Dishes': 8, 'Snacks': 4 };
-const PROCESSED = /\b(breaded|tenders|nuggets|patties|frozen|canned|prepared|dehydrated|powder|imitation|formulated|mix|infant|toddler|school lunch|usda commodity|industrial)\b/g;
-function score(name, toks, base, group) {
-  let s = base - name.length * 0.12 - (name.split(',').length - 1) * 1.2;
-  if (name.startsWith(toks[0])) s += 10;
-  toks.forEach(t => { if (t && wholeWord(name, t)) s += 8; });
+// 2 = the exact word, 1 = its singular/plural, 0 = only the start of a longer word
+function wholeLevel(name, t) {
+  if (wholeRe(t).test(name)) return 2;
+  return stems(t).slice(1).some(x => wholeRe(x).test(name)) ? 1 : 0;
+}
+function tokWhole(name, t) {
+  return Math.max(...tokAlts(t).map((alt, ai) => Math.min(ai ? 1 : 2, ...alt.split(' ').map(w => wholeLevel(name, w)))));
+}
+const strongHit = (n, short, toks) => toks.every(t => tokWhole(n, t) > 0 || (short && tokWhole(short, t) > 0));
+
+// ---- typo tolerance: "chiken" -> "chicken" ----
+let VOCAB = null;   // [word, count] for every word in the database
+function buildVocab() {
+  const m = new Map();
+  DBlower.forEach(n => n.split(/[^a-z0-9]+/).forEach(w => { if (w.length > 2) m.set(w, (m.get(w) || 0) + 1); }));
+  VOCAB = [...m.entries()];
+}
+function editDistance(a, b, max) {   // Damerau-Levenshtein (adjacent swaps count as 1), early exit above max
+  if (Math.abs(a.length - b.length) > max) return max + 1;
+  const d = [];
+  for (let i = 0; i <= a.length; i++) { d[i] = [i]; }
+  for (let j = 1; j <= b.length; j++) d[0][j] = j;
+  for (let i = 1; i <= a.length; i++) {
+    let rowMin = Infinity;
+    for (let j = 1; j <= b.length; j++) {
+      const c = a[i - 1] === b[j - 1] ? 0 : 1;
+      d[i][j] = Math.min(d[i - 1][j] + 1, d[i][j - 1] + 1, d[i - 1][j - 1] + c);
+      if (i > 1 && j > 1 && a[i - 1] === b[j - 2] && a[i - 2] === b[j - 1]) d[i][j] = Math.min(d[i][j], d[i - 2][j - 2] + 1);
+      rowMin = Math.min(rowMin, d[i][j]);
+    }
+    if (rowMin > max) return max + 1;
+  }
+  return d[a.length][b.length];
+}
+const fixCache = new Map();
+function correctToken(t) {
+  if (fixCache.has(t)) return fixCache.get(t);
+  let fix = t;
+  const own = [...S.custom.map(c => c.name), ...S.meals.map(m => m.name)].join(' ').toLowerCase();
+  if (stems(t).some(x => wordRe(x).test(own))) return t;   // a word from your own foods/meals is never a typo (not cached: they change)
+  const known = SYNONYMS[t] || stems(t).some(x => VOCAB.some(([w]) => w.startsWith(x)));
+  if (!known && t.length >= 4 && /^[a-z]+$/.test(t)) {
+    const max = t.length >= 7 ? 2 : 1;
+    let best = null;
+    for (const [w, c] of VOCAB) {
+      if (Math.abs(w.length - t.length) > max) continue;
+      const dist = editDistance(t, w, max);
+      if (dist <= max && (!best || dist < best[1] || (dist === best[1] && c > best[2]))) best = [w, dist, c];
+    }
+    if (best) fix = best[0];
+  }
+  fixCache.set(t, fix);
+  return fix;
+}
+
+// ---- ranking: plain whole foods first; staples (short names) first of all ----
+const GROUP_PENALTY = { 'American Indian/Alaska Native Foods': 25, 'Fast Foods': 12, 'Restaurant Foods': 12,
+  'Soups, Sauces, and Gravies': 12, 'Meals, Entrees, and Side Dishes': 8, 'Snacks': 4 };
+// Groups whose entries are dishes or brand-name products rather than plain ingredients.
+const DISH_GROUPS = new Set(['Fast Foods', 'Restaurant Foods', 'Soups, Sauces, and Gravies', 'Meals, Entrees, and Side Dishes',
+  'Snacks', 'Sweets', 'Baked Products', 'Breakfast Cereals', 'American Indian/Alaska Native Foods']);
+const isBranded = orig => /^[A-Z0-9][A-Z0-9'&.!\- ]{2,}[A-Z](,|\s)/.test(orig) && !/^[A-Z][a-z]/.test(orig);
+const isDish = i => DISH_GROUPS.has(DB.groups[DB.foods[i][2]]) || isBranded(DB.foods[i][1]);
+const PROCESSED = /\b(breaded|nuggets|patties|frozen|canned|prepared|dehydrated|powder|imitation|formulated|mix|school lunch|usda commodity|industrial)\b/g;
+function score(name, toks, base, group, short, branded) {
+  let s = base - (branded ? 10 : 0) - name.length * 0.12 - (name.split(',').length - 1) * 1.2;
+  if (name.startsWith(toks[0]) || (short && short.startsWith(toks[0]))) s += 10;
+  // Whole-word hits beat partial ones ("tenders" should prefer "tenders" over "tenderloin").
+  let partial = 0;
+  toks.forEach(t => {
+    if (!t) return;
+    const lvl = Math.max(tokWhole(name, t), short ? tokWhole(short, t) : 0);
+    s += lvl === 2 ? 10 : lvl === 1 ? 3 : -15;
+    if (!lvl) partial++;
+  });
   if (group) s -= GROUP_PENALTY[group] || 0;
   const proc = name.match(PROCESSED); if (proc) s -= 6 * proc.length;
   if (/\b(raw|cooked|meat only|roasted|boiled|plain|whole)\b/.test(name)) s += 3;
+  if (short && !partial) s += 22;
   return s;
 }
+
+// ---- drill-down: for a broad search, offer "which part" and "how cooked" buttons ----
+const PREP_WORDS = ['raw', 'roasted', 'grilled', 'broiled', 'baked', 'fried', 'pan-fried', 'boiled', 'stewed', 'braised',
+  'steamed', 'microwaved', 'smoked', 'sauteed', 'scrambled', 'poached', 'canned', 'frozen', 'dried', 'breaded'];
+const NOISE_SEG = /^(broilers? or fryers|meat only|meat and skin|skinless|boneless|separable .*|trimmed to .*|choice|select|prime|all grades|enriched|unenriched|without salt|with salt|.*vitamin.*|commercially prepared|cooked|raw|unprepared|regular|all commercial varieties|all types|all varieties|mature seeds|drained|year round average|fresh|nfs|ns as to .*|.*includes .*|with added solution|.*previously frozen.*|dry heat|moist heat|.*\d.*)$/;
+// Cuts/parts are shown before other descriptors: chicken -> breast / thigh / wing ...
+const CUTS = new Set(['breast', 'thigh', 'drumstick', 'wing', 'leg', 'back', 'neck', 'ground', 'tenders', 'liver', 'giblets', 'skin',
+  'whole', 'loin', 'tenderloin', 'rib', 'ribs', 'chuck', 'round', 'sirloin', 'brisket', 'flank', 'shank', 'shoulder', 'belly', 'ham',
+  'chop', 'chops', 'steak', 'fillet', 'fillets', 'white', 'yolk', 'egg white', 'egg yolk', 'light meat', 'dark meat']);
+let facetSel = [];   // [{ k: 'seg' | 'prep', v }]
+let facetQuery = '';
+function nameSegs(n) { return n.split(/,\s*/).map(s => s.trim()).filter(Boolean); }
+function facetOk(n, f, i) {
+  if (f.k === 'dish') return isDish(i);
+  if (f.k === 'plain') return !isDish(i);
+  return wordMatch(n, f.v);
+}
+function computeFacets(hits, toks) {
+  const plain = hits.filter(([, i]) => !isDish(i));
+  const dishes = hits.length - plain.length;
+  const names = (plain.length >= 5 && !facetSel.some(f => f.k === 'dish') ? plain : hits).map(([n]) => n);
+  const total = names.length, seg = new Map(), prep = new Map();
+  for (const n of names) {
+    const segs = new Set(nameSegs(n));
+    segs.forEach(s => {
+      if (s.length > 24 || NOISE_SEG.test(s) || PREP_WORDS.includes(s) || toks.some(t => tokMatch(s, t))) return;
+      seg.set(s, (seg.get(s) || 0) + 1);
+    });
+    PREP_WORDS.forEach(p => { if (wordRe(p).test(n) && !(p === 'fried' && /pan-fried/.test(n) && !/[^-]fried/.test(n))) prep.set(p, (prep.get(p) || 0) + 1); });
+  }
+  const pick = (m, k, max) => [...m.entries()].filter(([v, c]) => c >= 2 && c < total * 0.9 && !facetSel.some(f => f.v === v))
+    .sort((a, b) => (CUTS.has(b[0]) - CUTS.has(a[0])) || b[1] - a[1]).slice(0, max).map(([v, c]) => ({ k, v, c }));
+  const parts = pick(seg, 'seg', 10);
+  if (dishes >= 2 && plain.length && !facetSel.some(f => f.k === 'dish' || f.k === 'plain')) parts.push({ k: 'dish', v: 'Dishes & brands', c: dishes });
+  return { parts, preps: pick(prep, 'prep', 8) };
+}
+function renderFacets(facets) {
+  const el = $('#facets');
+  const sel = facetSel.map((f, i) => `<button class="chip active" data-fx="${i}">${esc(f.v)} ✕</button>`).join('');
+  const row = (label, list) => list.length ? `<div class="facet-row"><span class="facet-label">${label}</span>${list.map(f =>
+    `<button class="chip" data-fk="${f.k}" data-fv="${esc(f.v)}">${esc(f.v)} <small>${f.c}</small></button>`).join('')}</div>` : '';
+  const html = (sel ? `<div class="facet-row">${sel}</div>` : '') + (facets ? row('Type', facets.parts) + row('Prep', facets.preps) : '');
+  el.innerHTML = html;
+  el.hidden = !html;
+}
+$('#facets').addEventListener('click', e => {
+  const b = e.target.closest('button'); if (!b) return;
+  if (b.dataset.fx != null) facetSel.splice(+b.dataset.fx, 1);
+  else facetSel.push({ k: b.dataset.fk, v: b.dataset.fv });
+  runSearch();
+});
+
 function runSearch() {
   if (!searchCtx) return;
   const q = $('#searchInput').value.trim();
-  const toks = tokenize(q);
+  if (q !== facetQuery) { facetSel = []; facetQuery = q; }
+  let toks = tokenize(q);
+  let note = '';
+  if (toks.length && dbReady && filter === 'all') {
+    if (!VOCAB) buildVocab();
+    const fixed = toks.map(correctToken);
+    if (fixed.some((t, i) => t !== toks[i])) { toks = fixed; note = `Showing results for “${fixed.join(' ')}”`; }
+  }
   const recentRefs = new Map(S.recent.map((r, i) => [r.ref, i]));
-  let out = [];
+  let out = [], facets = null;
   const wantMine = filter === 'all' || filter === 'mine';
   const wantMeals = filter === 'all' || filter === 'meals';
   const wantUsda = filter === 'all';
@@ -311,22 +459,50 @@ function runSearch() {
   } else {
     const cands = [];
     const boost = ref => (recentRefs.has(ref) ? 40 - recentRefs.get(ref) * 0.3 : 0);
-    if (wantMeals) S.meals.forEach(m => { const n = m.name.toLowerCase(); if (toks.every(t => tokMatch(n, t))) cands.push([score(n, toks.length ? toks : [''], 50 + boost('m:' + m.id)), () => mealFood(m)]); });
-    if (wantMine) S.custom.forEach(c => { const n = c.name.toLowerCase(); if (toks.every(t => tokMatch(n, t))) cands.push([score(n, toks.length ? toks : [''], 50 + boost('c:' + c.id)), () => customFood(c)]); });
+    const qt = toks.length ? toks : [''];
+    if (wantMeals && !facetSel.length) S.meals.forEach(m => { const n = m.name.toLowerCase(); if (toks.every(t => tokMatch(n, t))) cands.push([score(n, qt, 50 + boost('m:' + m.id)), () => mealFood(m)]); });
+    if (wantMine && !facetSel.length) S.custom.forEach(c => { const n = c.name.toLowerCase(); if (toks.every(t => tokMatch(n, t))) cands.push([score(n, qt, 50 + boost('c:' + c.id)), () => customFood(c)]); });
     if (wantUsda && toks.length && dbReady) {
-      for (let i = 0; i < DBlower.length; i++) {
-        const n = DBlower[i];
-        if (toks.every(t => tokMatch(n, t))) cands.push([score(n, toks, boost('u:' + DB.foods[i][0]) + (DB.foods[i][9] ? 22 : 0), DB.groups[DB.foods[i][2]]), () => usdaFood(i)]);
+      const scan = qtoks => {
+        const hits = [];
+        for (let i = 0; i < DBlower.length; i++) {
+          const n = DBlower[i], short = DBshort[i];
+          if (qtoks.every(t => tokMatch(n, t) || (short && tokMatch(short, t)))) hits.push([n, i]);
+        }
+        return hits;
+      };
+      let hits = scan(toks);
+      // Nothing matches every word in full (e.g. "baked tenders")? Drop the cooking-method words and say so.
+      if (toks.length > 1 && !hits.some(([n, i]) => strongHit(n, DBshort[i], toks))) {
+        const core = toks.filter(t => !PREP_WORDS.includes(t) && !['baked', 'grilled', 'broiled', 'cooked'].includes(t));
+        if (core.length && core.length < toks.length) {
+          const coreHits = scan(core);
+          if (coreHits.some(([n, i]) => strongHit(n, DBshort[i], core))) {
+            hits = coreHits;
+            note = `No exact match for “${toks.filter(t => !core.includes(t)).join(' ')}” — showing “${core.join(' ')}”. Tip: save it as a custom food.`;
+            toks = core;
+          }
+        }
       }
+      const narrowed = facetSel.length ? hits.filter(([n, i]) => facetSel.every(f => facetOk(n, f, i))) : hits;
+      for (const [n, i] of narrowed) {
+        const r = DB.foods[i];
+        cands.push([score(n, toks, boost('u:' + r[0]), DB.groups[r[2]], DBshort[i], isBranded(r[1])), () => usdaFood(i)]);
+      }
+      // Offer drill-down buttons when the search is broad (lots of matches).
+      if (hits.length >= 15 || facetSel.length) facets = narrowed.length >= 8 ? computeFacets(narrowed, toks) : { parts: [], preps: [] };
     }
     cands.sort((a, b) => b[0] - a[0]);
     out = cands.slice(0, 80).map(c => c[1]());
   }
+  renderFacets(facets);
+  $('#searchNote').textContent = note;
+  $('#searchNote').hidden = !note;
 
   const ul = $('#results');
   if (!out.length) {
     let msg = 'No matches.';
-    if (!toks.length && filter === 'all') msg = 'Type to search 8,789 USDA foods, or tap Quick add.';
+    if (!toks.length && filter === 'all') msg = `Type to search ${DB.foods.length ? DB.foods.length.toLocaleString() + ' ' : ''}USDA foods, or tap Quick add.`;
     else if (filter === 'recent') msg = 'Nothing logged yet.';
     else if (filter === 'mine') msg = 'No custom foods yet — create them in the My Foods tab.';
     else if (filter === 'meals') msg = 'No saved meals yet.';
@@ -460,6 +636,11 @@ function openQuickAdd({ meal, entry }) {
 function openCustomEditor(cf) {
   const c = cf || {};
   openForm(cf ? 'Edit food' : 'New food', `
+    <div class="form-label">Fill from a nutrition label</div>
+    <div class="form-card label-card">
+      <textarea id="cfLabel" rows="3" placeholder="Paste or scan the label here…" autocorrect="off" autocapitalize="off" spellcheck="false"></textarea>
+      <div class="muted small" id="cfLabelMsg">Tap the box, then <b>Scan Text</b> (or the scan icon on the keyboard) and point your camera at the Nutrition Facts. The numbers below fill in automatically. This works offline.</div>
+    </div>
     <div class="form-label">Food</div>
     <div class="form-card">
       <label class="field"><span>Name</span><input id="cfName" type="text" placeholder="e.g. Protein bar" value="${esc(c.name || '')}"></label>
@@ -470,7 +651,8 @@ function openCustomEditor(cf) {
     <div class="form-card">
       ${numField('cfK', 'Calories', c.k, 'kcal')}${numField('cfP', 'Protein', c.p)}${numField('cfC', 'Carbs', c.c)}${numField('cfF', 'Fat', c.f)}${numField('cfFi', 'Fiber (optional)', c.fi || '')}
     </div>
-    <p class="muted small">Copy the numbers straight off the nutrition label. Add the serving weight in grams if you want to log this food by weight too.</p>`, () => {
+    <p class="small warn" id="cfCheck" hidden></p>
+    <p class="muted small">Add the serving weight in grams if you want to log this food by weight too.</p>`, () => {
     const name = fv('cfName');
     if (!name) { toast('Give it a name'); return false; }
     const p = num(fv('cfP')), cc = num(fv('cfC')), f = num(fv('cfF'));
@@ -479,7 +661,69 @@ function openCustomEditor(cf) {
     if (cf) Object.assign(cf, obj); else S.custom.unshift(obj);
     save(); renderMine(); toast('Saved');
   });
-  if (!cf) setTimeout(() => $('#cfName').focus(), 50);
+  let t;
+  $('#cfLabel').addEventListener('input', () => { clearTimeout(t); t = setTimeout(applyLabel, 250); });
+  ['cfK', 'cfP', 'cfC', 'cfF'].forEach(id => $('#' + id).addEventListener('input', checkLabelMath));
+  checkLabelMath();
+}
+
+// ---------- nutrition label parsing (text from iOS Scan Text / Live Text, or typed) ----------
+function parseLabel(raw) {
+  let t = ' ' + raw.replace(/\r/g, '\n').replace(/[\u2009\u00a0]/g, ' ') + ' ';
+  // Common OCR slips: "Og"/"O g" -> "0g", "<1g" / "less than 1g" -> 0.5g, "8 g" -> "8g", "1,5g" -> "1.5g"
+  t = t.replace(/(^|[^a-z0-9])[oO](\s*(m?g)\b)/g, '$10$2').replace(/(<|less than)\s*1\s*g/gi, '0.5g')
+       .replace(/(\d),(\d)(?=\s*g\b)/g, '$1.$2').replace(/(\d)\s+(m?g)\b/g, '$1$2');
+  const low = t.toLowerCase();
+  const n = v => parseFloat(v);
+  const grab = re => { const m = low.match(re); return m ? n(m[m.length - 1]) : null; };
+  const out = {};
+  const kcal = low.match(/(\d{1,4})\s*kcal/);
+  const cal = low.match(/calories(?!\s*from)[^0-9\n]{0,12}\n?\s*(\d{1,4})/);
+  if (cal) out.k = n(cal[1]); else if (kcal) out.k = n(kcal[1]);
+  // Fat: prefer "Total Fat"; else the first "fat" that isn't saturated/trans/poly/mono
+  out.f = grab(/total\s*fat[^0-9\n]{0,8}\n?\s*(\d+(?:\.\d+)?)g/);
+  if (out.f == null) {
+    const re = /fat[^0-9\n]{0,8}\n?\s*(\d+(?:\.\d+)?)g/g; let m;
+    while ((m = re.exec(low))) { if (!/(satur|sat\.|trans|poly|mono)[a-z.]*\s*$/.test(low.slice(Math.max(0, m.index - 16), m.index))) { out.f = n(m[1]); break; } }
+  }
+  out.c = grab(/(?:total\s*)?carb(?:ohydrate|ohydrates|s)?\.?[^0-9\n]{0,8}\n?\s*(\d+(?:\.\d+)?)g/);
+  out.p = grab(/protein[^0-9\n]{0,8}\n?\s*(\d+(?:\.\d+)?)g/);
+  out.fi = grab(/fib(?:er|re)[^0-9\n]{0,8}\n?\s*(\d+(?:\.\d+)?)g/);
+  const sv = t.match(/serving\s*size\s*:?\s*([^\n]{1,40})/i);
+  if (sv) {
+    const line = sv[1].trim();
+    const g = line.match(/\(?\s*(\d+(?:\.\d+)?)\s*g\s*\)?/i);
+    if (g) out.grams = n(g[1]);
+    const label = line.replace(/\(?\s*\d+(?:\.\d+)?\s*(g|ml)\s*\)?.*$/i, '').replace(/\/\s*$/, '').trim();
+    if (label && /[a-z]/i.test(label)) out.serving = label;
+    else if (g) out.serving = `${fmtQ(out.grams)} g`;
+  }
+  if (!out.serving && /per\s*100\s*g/.test(low)) { out.serving = '100 g'; out.grams = 100; }
+  Object.keys(out).forEach(k => out[k] == null && delete out[k]);
+  return out;
+}
+function applyLabel() {
+  const txt = $('#cfLabel').value;
+  const msg = $('#cfLabelMsg');
+  if (txt.trim().length < 8) return;
+  const r = parseLabel(txt);
+  const map = { k: 'cfK', p: 'cfP', c: 'cfC', f: 'cfF', fi: 'cfFi', grams: 'cfGrams', serving: 'cfServ' };
+  const names = { k: 'calories', p: 'protein', c: 'carbs', f: 'fat' };
+  const got = [], missing = [];
+  Object.entries(map).forEach(([k, id]) => { if (r[k] != null) { $('#' + id).value = r[k]; if (names[k]) got.push(names[k]); } else if (names[k]) missing.push(names[k]); });
+  msg.innerHTML = got.length
+    ? `Filled ${esc(got.join(', '))}${missing.length ? `. <b>Couldn't find ${esc(missing.join(', '))}</b>. Type ${missing.length > 1 ? 'them' : 'it'} in below` : ''}. Check the numbers against the label before saving.`
+    : `<b>Couldn't read any numbers.</b> Try scanning again closer to the label, or type them in below.`;
+  checkLabelMath();
+  if (!$('#cfCheck').hidden) msg.innerHTML += `<div class="warn" style="margin-top:6px">${esc($('#cfCheck').textContent)}</div>`;
+}
+function checkLabelMath() {
+  const el = $('#cfCheck'); if (!el) return;
+  const k = num(fv('cfK')), p = num(fv('cfP')), c = num(fv('cfC')), f = num(fv('cfF')), fi = Math.min(num(fv('cfFi')), c);
+  const est = Math.round(p * 4 + (c - fi) * 4 + fi * 2 + f * 9);   // fiber counts ~2 kcal/g, not 4
+  const off = k && est && Math.abs(est - k) > Math.max(25, k * 0.2);
+  el.hidden = !off;
+  if (off) el.textContent = `Heads up: the macros add up to about ${est} kcal, but calories say ${k}. A digit may have been misread. Double-check against the label.`;
 }
 
 // Saved meal editor

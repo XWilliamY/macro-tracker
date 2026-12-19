@@ -81,7 +81,7 @@
     </div>
     <div class="card">
       <h2>About</h2>
-      <p class="muted small">Works fully offline. Built-in database: USDA National Nutrient Database for Standard Reference, Release 28 (8,789 foods, public domain). Values per 100 g unless noted.</p>
+      <p class="muted small">Works fully offline. Built-in database: USDA National Nutrient Database for Standard Reference, Release 28 (8,422 foods, baby foods excluded; public domain). Values per 100 g unless noted.</p>
       <p class="muted small" id="versionInfo"></p>
       <button class="btn block danger" id="wipeBtn">Erase all data</button>
     </div>
@@ -111,6 +111,8 @@
     <button class="chip" data-f="mine">My foods</button>
     <button class="chip" data-f="meals">Meals</button>
   </div>
+  <div id="facets" class="facets" hidden></div>
+  <div id="searchNote" class="search-note muted small" hidden></div>
   <ul id="results" class="list results"></ul>
 </div>
 
